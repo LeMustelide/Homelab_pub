@@ -1,0 +1,31 @@
+# Keys and Secrets
+/keys
+/clients_keys
+*.pem
+*.key
+kubeconfig.yaml
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+.terraform.lock.hcl
+
+# Ansible
+*.retry
+
+# Minecraft Runtime & Binaries
+minecraft/logs/
+minecraft/data/logs/
+minecraft/world/
+minecraft/versions/
+minecraft/data/libraries/
+minecraft/debug/
+minecraft/crash-reports/
+*.log
+*.jar
+
+# OS
+.DS_Store
+Thumbs.db

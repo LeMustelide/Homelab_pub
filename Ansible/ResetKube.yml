@@ -1,0 +1,15 @@
+---
+- name: Reset Kube
+  hosts: serveurs
+  become: true
+  tasks:
+  - name: Stop Kube
+    shell: k0s stop
+    ignore_errors: yes
+  - name: Remove Kube
+    shell: k0s reset
+    ignore_errors: yes
+  - name: desable firewall
+    shell: ufw disable
+    ignore_errors: yes
+    

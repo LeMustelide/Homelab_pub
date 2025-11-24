@@ -1,0 +1,47 @@
+---
+- name: Trouver une adresse IP disponible
+  hosts: localhost
+  gather_facts: false
+  tasks: 
+  - name: Récupérer le fichier ip_range.config.yml
+    slurp:
+      path: ./ip_range.config.yml
+    register: file_contents
+
+  - name: Extract start IP
+    set_fact:
+      start_ip: "{{ file_contents['content'] | b64decode | from_yaml | json_query('ip_range.start') }}"
+      end_ip: "{{ file_contents['content'] | b64decode | from_yaml | json_query('ip_range.end') }}"
+      used_ips: "{{ file_contents['content'] | b64decode | from_yaml | json_query('used_ips') }}"
+
+  - name: Afficher l'adresse IP à configurer
+    set_fact:
+      available_ip: "{{ item }}"
+    with_items: "{{ range(start_ip | ipaddr('int'), end_ip | ipaddr('int')) | map('ipaddr') | map('string') }}"
+    loop_control:
+      loop_var: item
+    when: 
+      - item not in used_ips
+      - available_ip is not defined
+
+  - name: Display available_ip
+    debug:
+      msg: "{{ available_ip }}"
+
+  - name: Ajouter l'adresse IP à la liste des adresses IP utilisées dans le fichier ip_range.config.yml
+    set_fact:
+      used_ips: "{{ used_ips + [available_ip] }}"
+
+  - name: Enregistrer les adresses IP utilisées dans le fichier ip_range.config.yml
+    copy:
+      content: |
+        ip_range:
+          start: "{{ start_ip }}"
+          end: "{{ end_ip }}"
+        used_ips: {{ used_ips }}
+      dest: ./ip_range.config.yml
+
+  
+
+  
+      

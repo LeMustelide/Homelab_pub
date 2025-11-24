@@ -1,0 +1,16 @@
+- name: Configure WireGuard VPN on localhost
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Placeholder pour garantir que localhost est ciblé
+      ansible.builtin.debug:
+        msg: "Lancement des playbooks de configuration VPN"
+
+- name: Import WireGuard VPN installation playbook
+  import_playbook: wireguardvpn_install.yml
+
+- name: Import WireGuard VPN client playbook
+  import_playbook: wireguardvpn_client.yml
+
+- name: Import WireGuard VPN server update playbook
+  import_playbook: wireguardvpn_updateconfig.yml

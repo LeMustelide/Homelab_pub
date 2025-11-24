@@ -1,0 +1,9 @@
+[serveurs]
+serveur1 ansible_host=192.168.1.25 ansible_user=config
+serveur2 ansible_host=192.168.1.28 ansible_user=config
+serveur3 ansible_host=192.168.1.30 ansible_user=config
+; serveur4 ansible_host=45.147.96.32 ansible_user=root
+
+; [vpn_clients]
+; serveur2 ansible_host=192.168.1.20 ansible_user=config
+; serveur3 ansible_host=192.168.1.21 ansible_user=config

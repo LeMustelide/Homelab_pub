@@ -1,0 +1,50 @@
+---
+- name: Met à jour la configuration du serveur WireGuard
+  hosts: serveur1
+  become: true
+  vars:
+    wg_private_key: ""
+    wg_port: 51820
+    client_configs:
+      serveur2: ["10.0.0.2/32", "192.168.1.20/32"]
+      serveur3: ["10.0.0.3/32", "192.168.1.21/32"]
+  tasks:
+    - name: Assurez-vous que WireGuard est installé
+      ansible.builtin.package:
+        name: wireguard
+        state: present
+
+    - name: Ajoute les configurations des clients au fichier de configuration du serveur WireGuard
+      ansible.builtin.blockinfile:
+        path: /etc/wireguard/wg0.conf
+        block: |
+          [Peer]
+          PublicKey = {{ lookup('file', '../keys/' + item.key + '.pub') }}
+          AllowedIPs = {{ item.value[0] }}, {{ item.value[1] }}
+        marker: "# {mark} ANSIBLE MANAGED BLOCK FOR {{ item.key }}"
+      loop: "{{ client_configs | dict2items }}"
+      notify: Restart WireGuard
+    
+    # - name: Ajoute les règles de routages pour le serveur WireGuard
+    #     # sudo iptables -t nat -A PREROUTING -d 192.168.1.19 -j DNAT --to-destination 10.0.0.2
+    #   ansible.builtin.iptables:
+    #     table: nat
+    #     chain: PREROUTING
+    #     destination: "{{ item.value[1].split('/')[0] }}"
+    #     jump: DNAT
+    #     to_destination: "{{ item.value[0].split('/')[0] }}"
+    #   loop: "{{ client_configs | dict2items }}"
+    
+    # - name: Active le postrouting pour le serveur WireGuard
+    #   ansible.builtin.iptables:
+    #     table: nat
+    #     chain: POSTROUTING
+    #     jump: MASQUERADE
+
+  handlers:
+    - name: Restart WireGuard
+      ansible.builtin.systemd:
+        name: wg-quick@wg0
+        state: restarted
+        enabled: true
+        daemon_reload: true

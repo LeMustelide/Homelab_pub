@@ -1,0 +1,79 @@
+---
+- name: Installer et configurer WireGuard sur les clients VPN
+  hosts: vpn_clients
+  become: true
+  vars:
+    wg_server_public_key: "{{ lookup('file', '../keys/server.pub') }}"
+    wg_vpn_subnet: "10.0.0."
+    wg_server_endpoint: "192.168.1.19:51820"
+    client_configs:
+      serveur2: "10.0.0.2/32"
+      serveur3: "10.0.0.3/32"
+  tasks:
+    - name: Installer WireGuard
+      ansible.builtin.package:
+        name: wireguard
+        state: present
+
+    - name: Générer la clé privée WireGuard et la définir comme variable
+      ansible.builtin.command: wg genkey
+      register: wg_genkey_output
+      check_mode: false
+      changed_when: true
+
+    - name: Définir la clé privée WireGuard comme variable
+      ansible.builtin.set_fact:
+        wg_private_key: "{{ wg_genkey_output.stdout }}"
+
+    - name: Générer la clé publique WireGuard
+      ansible.builtin.shell: echo "{{ wg_private_key }}" | wg pubkey
+      register: wg_pubkey_output
+      check_mode: false
+      changed_when: true
+
+    - name: Définir la clé publique WireGuard comme variable
+      ansible.builtin.set_fact:
+        wg_public_key: "{{ wg_pubkey_output.stdout }}"
+
+    - name: Créer le fichier contenant la clé publique
+      ansible.builtin.copy:
+        content: "{{ wg_public_key }}"
+        dest: "/home/config/{{ inventory_hostname }}.pub"
+        mode: '0660'
+
+    - name: Récupérer la clé publique du client
+      ansible.builtin.fetch:
+        src: "/home/config/{{ inventory_hostname }}.pub"
+        dest: "../keys/{{ inventory_hostname }}.pub"
+        flat: true
+
+    - name: Afficher l'adresse IP à configurer
+      ansible.builtin.debug:
+        msg: "Configuration de l'adresse IP {{ client_configs[inventory_hostname] }} pour {{ inventory_hostname }}"
+      loop: "{{ client_configs | dict2items }}"
+      loop_control:
+        loop_var: item
+      when: inventory_hostname == item.key
+
+    - name: Configurer WireGuard sur les clients
+      ansible.builtin.template:
+        src: wg0-client.conf.j2
+        dest: "/etc/wireguard/wg0.conf"
+        mode: '0600'
+      vars:
+        client_private_key: "{{ wg_private_key }}"
+        client_address: "{{ client_configs[inventory_hostname] }}"
+        server_public_key: "{{ wg_server_public_key }}"
+        server_endpoint: "{{ wg_server_endpoint }}"
+      loop: "{{ client_configs | dict2items }}"
+      loop_control:
+        loop_var: item
+      when: inventory_hostname == item.key
+      # Peers (autres clients) pourraient être ajoutés ici si nécessaire
+
+    - name: Activer et démarrer WireGuard
+      ansible.builtin.systemd:
+        name: wg-quick@wg0
+        state: restarted
+        enabled: true
+        daemon_reload: true

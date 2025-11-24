@@ -1,0 +1,59 @@
+---
+- name: Installer et configurer WireGuard sur le serveur VPN
+  hosts: serveur1
+  become: true
+  vars:
+    wg_private_key: ""
+    wg_server_address: "10.0.0.1/24"
+    wg_port: 51820
+  tasks:
+    - name: Installer WireGuard
+      ansible.builtin.package:
+        name: wireguard
+        state: present
+
+    - name: Générer la clé privée WireGuard
+      ansible.builtin.command: wg genkey
+      register: wg_genkey_output
+      changed_when: wg_genkey_output.stdout != ""
+
+    - name: Définir la clé privée WireGuard comme variable
+      ansible.builtin.set_fact:
+        wg_private_key: "{{ wg_genkey_output.stdout }}"
+
+    - name: Générer la clé publique WireGuard
+      shell: echo "{{ wg_private_key }}" | wg pubkey
+      register: wg_pubkey_output
+
+    - name: Créer le fichier contenant la clé publique
+      ansible.builtin.copy:
+        content: "{{ wg_pubkey_output.stdout }}"
+        dest: "/root/server.pub"
+        mode: '0660'
+
+    - name: Récupérer la clé publique du client
+      ansible.builtin.fetch:
+        src: "/root/server.pub"
+        dest: "../keys/server.pub"
+        flat: true
+
+    - name: Configurer WireGuard
+      block:
+        - name: Générer le fichier de configuration de WireGuard
+          ansible.builtin.template:
+            src: wg0-server.conf.j2
+            dest: /etc/wireguard/wg0.conf
+            mode: '0600'
+          vars:
+            port: "{{ wg_port }}"
+            private_key: "{{ wg_private_key }}"
+            public_key: "{{ wg_pubkey_output.stdout }}"
+            address: "{{ wg_server_address }}"
+            # Assurez-vous d'inclure la configuration pour les peers (clients) ici
+
+    - name: Activer et démarrer WireGuard
+      ansible.builtin.systemd:
+        name: wg-quick@wg0
+        state: restarted
+        enabled: true
+        daemon_reload: true

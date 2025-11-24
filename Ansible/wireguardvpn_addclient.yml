@@ -1,0 +1,45 @@
+---
+- name: Ajout d'un client VPN
+  hosts: serveur1
+  become: true
+  vars_prompt:
+    - name: "client_name"
+      prompt: "Please enter the name for the client"
+      private: no
+    - name: "private_key"
+      prompt: "Please enter the private key for the client"
+      private: no
+    - name: "client_ip"
+      prompt: "Please enter the IP address for the client"
+      private: no
+  tasks:
+    - name: Générer la clé publique WireGuard
+      shell: echo "{{ private_key }}" | wg pubkey
+      register: wg_pubkey_output
+      changed_when: wg_pubkey_output.stdout != ""
+  
+    - name: Créer le fichier contenant la clé publique
+      ansible.builtin.copy:
+        content: "{{ wg_pubkey_output.stdout }}"
+        dest: "/root/{{ client_name }}.pub"
+        mode: '0660'
+
+    - name: Récupérer la clé publique du client
+      ansible.builtin.fetch:
+        src: "/root/{{ client_name }}.pub"
+        dest: "../clients_keys/{{ client_name }}.pub"
+        flat: true
+
+    - name: Récupération d'une adresse IP disponible
+      ansible.builtin.include_tasks: findAvailableIP.yml
+      register: available_ip
+      
+    - name: Ajoute les configurations des clients au fichier de configuration du serveur WireGuard
+      ansible.builtin.blockinfile:
+        path: /etc/wireguard/wg0.conf
+        block: |
+          [Peer]
+          PublicKey = {{ lookup('file', '../keys/' + client_name + '.pub') }}
+          AllowedIPs = {{ available_ip }}, {{ client_ip }}
+        marker: "# {mark} ANSIBLE MANAGED BLOCK FOR {{ client_name }}"
+
